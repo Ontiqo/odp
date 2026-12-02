@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! The reference ODP receiver: everything a screen needs except its decoder and its window. It listens for hosts,
 //! pairs with the PIN it shows, runs a session for each host showing here (several at once: a split screen, each in
 //! its own slot), keeps the shared clock, puts media back into frames and hands each one over with the moment to show

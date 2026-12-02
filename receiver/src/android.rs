@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! The receiver for Android (TV): the Java side is `app.omninput.screen.Odp`, whose native methods are these. Events
 //! reach the listener's `onEvent(String json, byte[] data)` (the JSON as in `ffi`; `data` is a frame's bytes, else
 //! null) on the receiver's own threads.

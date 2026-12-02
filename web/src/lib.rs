@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! An ODP receiver for browsers (the web profile: LG webOS and Samsung Tizen TVs, any browser). It is "sans I/O":
 //! the page feeds it the bytes that arrive and sends the bytes it gives back, so the same pairing, encryption,
 //! clock and reassembly run as everywhere else. The page carries them over a WebSocket to the casting computer:

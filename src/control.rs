@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L1 control channel and its messages (L3 session, L5 clock and sync, L6 reliable keys, L7 cinema).
 //!
 //! Framing: `u32` big-endian length, then the message. Before the session keys exist (`hello`, `pair.*`,

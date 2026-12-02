@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L4 sound: 48 kHz, 10 ms frames (480 samples per channel), interleaved 16-bit samples, sent on stream 1 either as
 //! PCM (the `rt` profile on a LAN) or as Opus (`session.start.audio_codec: "opus"`, when the receiver lists it in
 //! `caps.audio_codecs`). Opus here is libopus 1.3.1 (translated to Rust), in its low-delay mode with in-band FEC, so a

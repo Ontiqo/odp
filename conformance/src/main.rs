@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! `odp-check <address:port> <pin> [--key SECONDS] [--switch SECONDS] [--seconds N] [--cinema URL]`: checks a receiver
 //! against ODP (1.0 to 1.2) and prints which levels it meets. Show a PIN on the receiver first; `--key` waits for a key
 //! pressed at the receiver, `--switch` for the test input chosen in its menu.

@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // Playing H.264 through Media Source Extensions where WebCodecs isn't there: browsers keep WebCodecs to secure pages
 // (https or localhost), and a page served by a computer on the network is neither; many TV browsers lack it anyway.
 // Each access unit (Annex B, SPS and PPS in key frames) becomes one fragmented-MP4 sample for a <video>, and the

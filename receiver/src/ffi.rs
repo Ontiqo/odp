@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! The receiver through a C interface (Apple TV links it as a static library; anything with a C FFI can).
 //!
 //! Every event comes to one callback as a JSON object (`t` names it: `listening`, `pin`, `paired`, `started`, `frame`,

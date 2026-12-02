@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! The receiver for JavaScript, as plain exports over the module's memory (no generated glue): the page writes
 //! input with `odp_alloc`, calls a function, then reads the output buffer `odp_out` gives (`odp_out_len` bytes):
 //! records of kind (u8: 0 control bytes, 1 media datagram, 2 event JSON, 3 frame, 4 sound), length (u32 LE), and

@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // The hero glow follows the headline's words, not its box (house.css, "One glow").
 // Measures the h1's lines and the free space around it and sets --gx, --gw, --room, --room-x on it.
 (function () {

@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L2 sessions: an ephemeral X25519 exchange, each side signing the exchange with its identity key, then HKDF-SHA-256
 //! gives separate keys for control, media and input in each direction. Everything after is sealed with
 //! ChaCha20-Poly1305; the 12-byte nonce is a 4-byte channel tag and an 8-byte counter that never repeats under one key.

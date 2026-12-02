@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! A TV standing in for the LG and VIDAA apps: odp-web's receiver behind a WebSocket client, connecting out to the
 //! bridge; a real host (odp::link::host) pairs with it through the bridge's loopback address, comes back as a paired
 //! host, starts a session and sends a frame, which reaches the TV.

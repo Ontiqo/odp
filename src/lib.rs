@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! The Open Display Protocol (ODP), version 0.1 draft: what a screen receiver and a host need to pair, set up an
 //! encrypted session, keep a shared clock, and carry media and input. The protocol is described in `SPEC.md`; this
 //! crate is its reference implementation, without any platform's capture, codecs or windows.

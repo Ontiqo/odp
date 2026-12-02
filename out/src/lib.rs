@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! Connect-out (SPEC.md, "Connect-out"): screens whose apps can only make outgoing connections (TV web apps on LG
 //! webOS and Hisense VIDAA) dial the host over WebSockets, and this bridge makes each one an ordinary ODP screen on a
 //! loopback address, so a host's pairing, casting and checks work unchanged.

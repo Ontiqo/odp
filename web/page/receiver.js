@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // An ODP screen in a browser (the web profile). The casting computer serves this page; it connects back over a
 // WebSocket at /odp. Each binary message is one byte for the channel (0: L1 control bytes, 1: one L4 media
 // datagram) and the bytes. The first message from the computer is text: {"udp_port": N, "name": "..."}.

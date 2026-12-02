@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L4 media: frames (an encoded video access unit, or an audio block) split into UDP datagrams of at most
 //! [`MAX_DATAGRAM`] bytes. Each starts with a 24-byte header, sent as it is but authenticated (it is the seal's
 //! associated data), followed by the sealed fragment:

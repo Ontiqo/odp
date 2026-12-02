@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L2 identities: each host and receiver has a long-term Ed25519 key. Its fingerprint, shown to people to compare, is
 //! the first 16 hex digits of SHA-256 of the public key, as `XXXX-XXXX-XXXX-XXXX`.
 

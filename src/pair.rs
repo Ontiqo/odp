@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L2 pairing with a PIN: the receiver shows a 6-digit PIN; both sides run SPAKE2 (Ed25519 group) with it, then each
 //! sends its identity key sealed under a key only a side that knew the PIN can have. A wrong PIN fails the seal check
 //! and tells an attacker nothing about the PIN beyond that one guess, so receivers allow few tries (see [`Guard`]).

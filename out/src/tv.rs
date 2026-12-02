@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! A stand-in TV for tests (feature `tv`): odp-web's receiver behind a WebSocket client that connects out to a host,
 //! as the LG and VIDAA apps do. One receiver per dial, sharing a PIN and the hosts paired so far.
 

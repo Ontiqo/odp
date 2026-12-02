@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L1 + L2 over a byte stream (a TCP connection): `hello` both ways, PIN pairing when the receiver doesn't know the host
 //! yet, the signed key exchange, then a [`Link`] that sends and receives sealed control messages.
 //!

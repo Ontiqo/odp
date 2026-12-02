@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L6 input, from a receiver to the host: keys go on the control channel (`input.key`, reliable and in order, so a
 //! key is never left down); the pointer and touch go as small sealed UDP datagrams on the input channel.
 //!

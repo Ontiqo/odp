@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // The pointer's spotlight (DESIGN_SYSTEM.md §2): cards, bento cells and focal boxes light up under the pointer.
 // Sets --mx/--my (the pointer inside the element) for house.css to draw with. One listener for the page.
 (function () {

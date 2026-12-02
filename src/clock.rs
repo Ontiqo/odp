@@ -1,3 +1,6 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 //! L5 clock: the receiver pings the host about once a second (`clock.ping {t1}` / `clock.pong {t1, t2, t3}`, the
 //! NTP four-timestamp exchange) and keeps the offset from the samples with the shortest round trip, which are the
 //! ones least bent by queueing. Times are microseconds; each side uses its own monotonic clock.
