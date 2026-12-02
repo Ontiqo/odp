@@ -561,7 +561,7 @@ fn serve(inner: &Arc<Inner>, stream: TcpStream) {
         hosts.push(Host { id: id.to_string(), name: name.to_string(), key: *key });
         save_hosts(&inner.cfg.dir, &hosts);
     };
-    let mut link = match odp::link::receiver(stream, me, odp::link::ReceiverPolicy { paired: &paired, pin, on_paired: Some(&stored) }) {
+    let mut link = match odp::link::receiver(stream, me, odp::link::ReceiverPolicy { paired: &paired, pin: pin.clone(), on_paired: Some(&stored) }) {
         Ok(l) => l,
         Err(e) => {
             if let Some(text) = connect_problem(&from, &e) {
@@ -571,17 +571,27 @@ fn serve(inner: &Arc<Inner>, stream: TcpStream) {
         }
     };
     {
-        // Paired just now (stored when pairing succeeded): the PIN goes.
-        if inner.pin.lock().unwrap().is_some() && !paired_before(&link.peer_id, &link.peer_key) {
-            *inner.pin.lock().unwrap() = None;
-            (inner.sink)(Event::Pin(None));
+        // Paired just now (stored when pairing succeeded): the PIN it used goes. Only that one: a new PIN shown in the
+        // meantime (the screen asked again as soon as the host's side finished) stays up.
+        if pin.is_some() && !paired_before(&link.peer_id, &link.peer_key) {
+            let mut now = inner.pin.lock().unwrap();
+            let used = now.as_ref().is_some_and(|(p, _)| Some(p) == pin.as_ref());
+            if used {
+                *now = None;
+            }
+            drop(now);
+            if used {
+                (inner.sink)(Event::Pin(None));
+            }
             (inner.sink)(Event::Paired { host: link.peer_name.clone() });
             // A meeting room: a guest (never an owner), and the next person's PIN at once.
             if inner.room.load(Ordering::SeqCst) {
                 inner.room_guests.lock().unwrap().insert(link.peer_id.clone());
-                let pin = odp::pair::new_pin();
-                *inner.pin.lock().unwrap() = Some((pin.clone(), Instant::now()));
-                (inner.sink)(Event::Pin(Some(pin)));
+                if used {
+                    let pin = odp::pair::new_pin();
+                    *inner.pin.lock().unwrap() = Some((pin.clone(), Instant::now()));
+                    (inner.sink)(Event::Pin(Some(pin)));
+                }
             }
         }
     }
@@ -988,6 +998,29 @@ mod tests {
         let file = dir.join("identity.key");
         let e = Receiver::start(Config { dir: file, name: "TV".into(), port: 0, caps: Caps::default(), kiosk: true, bind }, |_| {}).err().unwrap();
         assert!(e.contains("can't keep this screen's files"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A new PIN shown just after a computer paired (as soon as the computer's side finished) stays up: the screen
+    /// clears only the PIN that was used, however late its side of the handshake ends.
+    #[test]
+    fn a_pin_shown_right_after_a_pairing_stays_up() {
+        let dir = std::env::temp_dir().join(format!("odp-receiver-repin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let bind = std::net::IpAddr::from([127, 0, 0, 1]);
+        let r = Receiver::start(Config { dir: dir.clone(), name: "TV".into(), port: 0, caps: Caps::default(), kiosk: true, bind }, |_| {}).unwrap();
+        for round in 0..20 {
+            r.pairing(true);
+            let used = r.inner.pin.lock().unwrap().clone().unwrap().0;
+            let id = Identity::generate();
+            let name = format!("pc{round}");
+            let me = odp::link::Me { identity: &id, id: &name, name: &name, caps: Caps::default() };
+            let _host = odp::link::host(TcpStream::connect(("127.0.0.1", r.port())).unwrap(), me, None, Some(&used)).unwrap();
+            r.pairing(true);
+            let shown = r.inner.pin.lock().unwrap().clone().map(|(p, _)| p);
+            std::thread::sleep(Duration::from_millis(150));
+            assert_eq!(r.inner.pin.lock().unwrap().clone().map(|(p, _)| p), shown, "round {round}: the new PIN was cleared");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
