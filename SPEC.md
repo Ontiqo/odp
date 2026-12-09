@@ -217,6 +217,12 @@ is the set of receivers in one synced presentation.
   and whenever someone starts or stops showing (`id`: the host's hello id). With `caps.streams` (pictures the screen
   plays at once) the computers showing agree, each on its own, whether one of them combines the pictures into one
   stream for the screen, and which (Omninput: docs/COMBINING.md). Hosts that don't speak 1.5 never receive it.
+- ODP 1.5, power schedules: a receiver that can turn its picture on and off by itself (a kiosk's TV over HDMI-CEC) says
+  `caps.power`; an owner may then send it `screen.power {days, on, off}`: on at `on` and off at `off` ("HH:MM", the
+  screen's local time; a period ending earlier than it starts runs past midnight) on those `days` (1 Monday … 7
+  Sunday), off all day on the others; no days clears it. The screen keeps the last one. A cast still turns the picture
+  on outside those hours, and it goes off again once nothing is shown. Receivers take it only from owners;
+  `odp::control::power_wanted` judges a schedule.
 - ODP 1.5, from this version on: a control message of a type the receiving side doesn't know is passed over, not an
   error. New optional message types can then be added within 1.5 without a new version; sides before 1.5 still only
   receive types their version lists.

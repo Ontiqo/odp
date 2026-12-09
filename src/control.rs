@@ -63,6 +63,10 @@ pub struct Caps {
     /// console's screen app switching the monitor to a computer.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub inputs: bool,
+    /// It turns its picture (a kiosk's TV, over HDMI-CEC) on and off by a weekly schedule its owners send
+    /// (`screen.power`, ODP 1.5).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub power: bool,
     /// DRM systems its film player has ("widevine", "playready", "fairplay"); empty: no cinema.
     #[serde(default)]
     pub cinema: Vec<String>,
@@ -212,6 +216,19 @@ pub enum Message {
     /// the screen to show. Sent only to receivers whose `hello` lists `odp/1.3`.
     #[serde(rename = "monitor.switched")]
     MonitorSwitched { id: String, ok: bool, #[serde(default)] text: String },
+    /// ODP 1.5, an owner to a receiver with `caps.power`: turn the picture on at `on` and off at `off` ("HH:MM", the
+    /// screen's own local time; across midnight when `off` is earlier) on these `days` (1 Monday … 7 Sunday), and off
+    /// all day on the others. No days: no schedule (the picture stays on). Kept by the screen until the next one. A
+    /// cast still turns the picture on outside these hours.
+    #[serde(rename = "screen.power")]
+    ScreenPower {
+        #[serde(default)]
+        days: Vec<u8>,
+        #[serde(default)]
+        on: String,
+        #[serde(default)]
+        off: String,
+    },
     #[serde(rename = "cinema.open")]
     CinemaOpen { service: String, url: String, position_ms: i64, rate: f64, state: PlayState, at_us: i64 },
     #[serde(rename = "cinema.control")]
@@ -262,9 +279,59 @@ pub fn read_frame(r: &mut impl std::io::Read) -> std::io::Result<Option<Vec<u8>>
     Ok(Some(body))
 }
 
+/// Minutes since midnight of "HH:MM" (None if it isn't a time of day).
+pub fn minute_of(hhmm: &str) -> Option<u32> {
+    let (h, m) = hhmm.trim().split_once(':')?;
+    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+/// Whether a `screen.power` schedule wants the picture on at this `weekday` (1 Monday … 7 Sunday) and `minute` of the
+/// day. A period starts on one of `days` at `on` and ends at `off` that day, or the next when `off` is earlier (or the
+/// same: the whole day). No days, or times that don't read: always on.
+pub fn power_wanted(days: &[u8], on: &str, off: &str, weekday: u8, minute: u32) -> bool {
+    let (Some(a), Some(b)) = (minute_of(on), minute_of(off)) else { return true };
+    if days.is_empty() {
+        return true;
+    }
+    let listed = |d: u8| days.contains(&d);
+    let yesterday = if weekday <= 1 { 7 } else { weekday - 1 };
+    if b > a {
+        listed(weekday) && (a..b).contains(&minute)
+    } else if b == a {
+        listed(weekday)
+    } else {
+        (listed(weekday) && minute >= a) || (listed(yesterday) && minute < b)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_power_schedule_round_trips_and_says_when() {
+        let m = Message::ScreenPower { days: vec![1, 2, 3, 4, 5], on: "07:30".into(), off: "18:00".into() };
+        let j = String::from_utf8(m.to_json()).unwrap();
+        assert!(j.starts_with(r#"{"t":"screen.power""#), "{j}");
+        assert_eq!(Message::from_json(j.as_bytes()).unwrap(), m);
+        let wd = [1, 2, 3, 4, 5];
+        assert!(!power_wanted(&wd, "07:30", "18:00", 1, 7 * 60 + 29));
+        assert!(power_wanted(&wd, "07:30", "18:00", 1, 7 * 60 + 30));
+        assert!(!power_wanted(&wd, "07:30", "18:00", 5, 18 * 60));
+        assert!(!power_wanted(&wd, "07:30", "18:00", 6, 12 * 60), "off all Saturday");
+        // A bar open 16:00 to 02:00, Friday and Saturday: on into Saturday's and Sunday's early hours.
+        assert!(power_wanted(&[5, 6], "16:00", "02:00", 6, 60));
+        assert!(power_wanted(&[5, 6], "16:00", "02:00", 7, 60));
+        assert!(!power_wanted(&[5, 6], "16:00", "02:00", 7, 16 * 60));
+        assert!(!power_wanted(&[5, 6], "16:00", "02:00", 5, 60), "Thursday wasn't listed");
+        // Sunday's night runs into Monday.
+        assert!(power_wanted(&[7], "20:00", "01:00", 1, 30));
+        // No schedule, or one that doesn't read: on.
+        assert!(power_wanted(&[], "07:30", "18:00", 6, 0));
+        assert!(power_wanted(&wd, "", "18:00", 6, 0));
+        assert_eq!(minute_of("24:00"), None);
+    }
 
     #[test]
     fn messages_name_their_type_and_round_trip() {

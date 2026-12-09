@@ -75,6 +75,9 @@ pub enum Event {
     Inputs,
     /// The owner's answer to `switch_input` (ODP 1.3): `ok`, or `text` saying why the monitor didn't switch.
     Switched { id: String, ok: bool, text: String },
+    /// An owner set when the picture turns on and off (ODP 1.5 `screen.power`; only to screens that say `caps.power`):
+    /// keep it, and judge it with `odp::control::power_wanted`.
+    Power { days: Vec<u8>, on: String, off: String },
     /// Cinema (L7): play `url` from its service; times are on this computer's clock.
     CinemaOpen { service: String, url: String, position_ms: i64, rate: f64, playing: bool, at_us: i64 },
     CinemaControl { position_ms: i64, rate: f64, playing: bool, at_us: i64 },
@@ -672,6 +675,12 @@ fn serve(inner: &Arc<Inner>, stream: TcpStream) {
                     (inner.sink)(Event::Switched { id, ok, text });
                 }
             }
+            // An owner setting when the picture turns on and off (ODP 1.5, caps.power); a guest's is ignored.
+            Ok(Some(Message::ScreenPower { days, on, off })) => {
+                if slot.owner {
+                    (inner.sink)(Event::Power { days, on, off });
+                }
+            }
             // An owner ending a presenter.
             Ok(Some(Message::RoomEnd { slot: which })) => {
                 if slot.owner {
@@ -1068,6 +1077,39 @@ mod tests {
         assert_eq!(host.version(), odp::VERSION, "both speak 1.3");
         host.send(&Message::MonitorSwitched { id: "input:17".into(), ok: false, text: "TV box: the monitor didn't answer.".into() }).unwrap();
         assert!(rx.iter().any(|e| e == Event::Switched { id: "input:17".into(), ok: false, text: "TV box: the monitor didn't answer.".into() }));
+        drop(r);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// An owner sets when the picture turns on and off (ODP 1.5 screen.power); the screen hears it.
+    #[test]
+    fn an_owner_sets_the_power_schedule() {
+        let dir = std::env::temp_dir().join(format!("odp-receiver-power-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (tx, rx) = channel::<Event>();
+        let tx = Mutex::new(tx);
+        let bind = std::net::IpAddr::from([127, 0, 0, 1]);
+        let caps = Caps { power: true, ..Default::default() };
+        let r = Receiver::start(Config { dir: dir.clone(), name: "Lobby".into(), port: 0, caps, kiosk: true, bind }, move |e| {
+            let _ = tx.lock().unwrap().send(e);
+        })
+        .unwrap();
+        r.pairing(true);
+        let pin = loop {
+            if let Event::Pin(Some(p)) = rx.recv_timeout(Duration::from_secs(5)).unwrap() {
+                break p;
+            }
+        };
+        let id = Identity::generate();
+        let me = odp::link::Me { identity: &id, id: "pc", name: "Front desk", caps: Caps::default() };
+        let mut host = odp::link::host(TcpStream::connect(("127.0.0.1", r.port())).unwrap(), me, None, Some(&pin)).unwrap();
+        assert!(host.peer_caps.power, "the screen says it turns on and off");
+        host.send(&Message::ScreenPower { days: vec![1, 2, 3, 4, 5], on: "07:30".into(), off: "18:00".into() }).unwrap();
+        let heard = rx.iter().find_map(|e| match e {
+            Event::Power { days, on, off } => Some((days, on, off)),
+            _ => None,
+        });
+        assert_eq!(heard, Some((vec![1, 2, 3, 4, 5], "07:30".to_string(), "18:00".to_string())));
         drop(r);
         let _ = std::fs::remove_dir_all(dir);
     }
