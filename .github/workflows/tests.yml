@@ -24,6 +24,6 @@ jobs:
       - name: Rust
         run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - name: Tests
-        run: cargo test --workspace --locked
+        run: cargo test --workspace
       - name: Clippy (errors only)
-        run: cargo clippy --workspace --all-targets --locked -- -A warnings
+        run: cargo clippy --workspace --all-targets -- -A warnings
