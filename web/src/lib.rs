@@ -173,6 +173,15 @@ impl Web {
         }
     }
 
+    /// The pointer (a TV remote's pointer, a mouse), 0..65535 across this connection's picture: to the host as input
+    /// kind 1 on the media socket. The screen sends it when it moves or a button or the wheel changes.
+    pub fn pointer(&mut self, x: u16, y: u16, buttons: u8, wheel: i16) {
+        if let Some(sealer) = self.input.as_mut() {
+            let d = odp::input::seal(&odp::input::Event::Pointer { x, y, buttons, wheel }, sealer);
+            self.out.push(Out::Media(d));
+        }
+    }
+
     /// What to do next, in order.
     pub fn take(&mut self) -> Vec<Out> {
         std::mem::take(&mut self.out)
