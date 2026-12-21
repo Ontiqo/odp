@@ -94,6 +94,7 @@
 [data-product="quidex"]{--product:#FFC72C;--product-ink:#8A6D00;--on-product:#15181C;--product-wash:#FFF6D9}
 [data-product="sonalize"]{--product:#017A9E;--product-ink:#017A9E;--on-product:#FFFFFF;--product-wash:#E3F2F9}
 [data-product="volatic"]{--product:#E06D2B;--product-ink:#AD4B10;--on-product:#15181C;--product-wash:#FCEEE5}
+[data-product="seraspan"]{--product:#8E3A8A;--product-ink:#8E3A8A;--on-product:#fff;--product-wash:#F5EAF4}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"])[data-product="leaf"],:root:not([data-theme="light"]) [data-product="leaf"]{--product:#59A37B;--product-ink:#59A37B;--on-product:#0E1A13;--product-wash:#17241D}
   :root:not([data-theme="light"])[data-product="guestbay"],:root:not([data-theme="light"]) [data-product="guestbay"]{--product:#4FC7B8;--product-ink:#4FC7B8;--on-product:#0B1A18;--product-wash:#14231F}
@@ -104,6 +105,7 @@
   :root:not([data-theme="light"])[data-product="quidex"],:root:not([data-theme="light"]) [data-product="quidex"]{--product:#FFC72C;--product-ink:#FFC72C;--on-product:#15181C;--product-wash:#2A2414}
   :root:not([data-theme="light"])[data-product="sonalize"],:root:not([data-theme="light"]) [data-product="sonalize"]{--product:#01A2C5;--product-ink:#01A2C5;--on-product:#0B1622;--product-wash:#0B2833}
   :root:not([data-theme="light"])[data-product="volatic"],:root:not([data-theme="light"]) [data-product="volatic"]{--product:#FF9E5E;--product-ink:#FF9E5E;--on-product:#15181C;--product-wash:#2A1A10}
+  :root:not([data-theme="light"])[data-product="seraspan"],:root:not([data-theme="light"]) [data-product="seraspan"]{--product:#D58AD0;--product-ink:#D58AD0;--on-product:#24101F;--product-wash:#2A1A28}
 }
 :root[data-theme="dark"][data-product="leaf"],:root[data-theme="dark"] [data-product="leaf"]{--product:#59A37B;--product-ink:#59A37B;--on-product:#0E1A13;--product-wash:#17241D}
 :root[data-theme="dark"][data-product="guestbay"],:root[data-theme="dark"] [data-product="guestbay"]{--product:#4FC7B8;--product-ink:#4FC7B8;--on-product:#0B1A18;--product-wash:#14231F}
@@ -114,6 +116,7 @@
 :root[data-theme="dark"][data-product="quidex"],:root[data-theme="dark"] [data-product="quidex"]{--product:#FFC72C;--product-ink:#FFC72C;--on-product:#15181C;--product-wash:#2A2414}
 :root[data-theme="dark"][data-product="sonalize"],:root[data-theme="dark"] [data-product="sonalize"]{--product:#01A2C5;--product-ink:#01A2C5;--on-product:#0B1622;--product-wash:#0B2833}
 :root[data-theme="dark"][data-product="volatic"],:root[data-theme="dark"] [data-product="volatic"]{--product:#FF9E5E;--product-ink:#FF9E5E;--on-product:#15181C;--product-wash:#2A1A10}
+:root[data-theme="dark"][data-product="seraspan"],:root[data-theme="dark"] [data-product="seraspan"]{--product:#D58AD0;--product-ink:#D58AD0;--on-product:#24101F;--product-wash:#2A1A28}
 /* On a product site, eyebrows take the product's colour; on ontiqo.com they stay orange. */
 html[data-product]{--eyebrow:var(--product-ink)}
 
@@ -390,7 +393,7 @@ details.qa .answer ul,details.qa .answer ol{margin:0;padding-left:1.2em;display:
 .get .also{display:block;flex-basis:100%;font-size:var(--t-14);color:var(--ink-3)}
 .get .also code,.download-page code{font:var(--t-13)/1.4 var(--mono);background:var(--raised);padding:2px 6px;border-radius:var(--r1)}
 .fine{font-size:var(--t-13);color:var(--ink-3);margin-top:var(--s2)}
-[data-os][hidden]{display:none!important}
+[data-os][hidden],[data-win][hidden]{display:none!important}
 .download-page [data-os-order]{display:grid;gap:var(--s5);margin-top:var(--s5)}
 .dl-card{border:1px solid var(--line);border-radius:var(--r3);padding:var(--s5);background:var(--surface)}
 .dl-card h2{margin:0 0 var(--s3)}
@@ -432,40 +435,86 @@ pre.cmd{background:var(--raised);border-radius:var(--r2);padding:var(--s3) var(-
 .compare tbody th:first-child{position:sticky;left:0;background:var(--surface)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* The Ontiqo account on every site (house/account.js; design/ACCOUNT_PLAN.md §9) */
+/* The Ontiqo account on every site (house/account.js; design/ACCOUNT_PLAN.md §9): the top bar's account list */
 .account-slot{position:relative;display:inline-flex}
 .account-button{display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:var(--t-14);cursor:pointer}
 .account-button:hover{border-color:var(--line-2)}
 .account-initial{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--product);color:var(--on-product);font-weight:600;font-size:12px}
 .account-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:240px;display:grid;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 14px 34px -12px rgb(0 0 0 / .35);z-index:20}
 .account-menu[hidden]{display:none}
-.account-menu .account-who{margin:4px 10px 8px;color:var(--ink-3);font-size:var(--t-14);overflow-wrap:anywhere}
-.account-menu a,.account-menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:var(--t-14);text-align:left;text-decoration:none;cursor:pointer}
-.account-menu a:hover,.account-menu button:hover{background:var(--raised)}
+.account-menu a,.account-menu button{display:flex;align-items:center;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:var(--t-14);text-align:left;text-decoration:none;cursor:pointer}
+.account-menu a:hover,.account-menu button:hover,.account-menu a:focus-visible,.account-menu button:focus-visible{background:var(--raised)}
+.account-menu .ac-err{margin:4px 10px}
+.account-menu .account-who{display:flex;align-items:center;gap:10px;margin:4px 10px 8px;color:var(--ink);font-weight:600}
+.account-menu .account-row{gap:10px}
+.account-menu .account-name{min-width:0;overflow-wrap:anywhere}
+.account-menu hr{margin:6px 4px;border:0;border-top:1px solid var(--line)}
+.account-others:empty{display:none}
+.account-initial.other{background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.account-menu .account-who.muted{font-weight:400;color:var(--ink-3)}
+.account-button.signed-out{padding:4px 12px}
+.ac-choices{display:grid;gap:8px;margin-bottom:16px}
+.ac-choices .btn{width:100%;justify-content:center}
 @media (max-width:520px){.account-word{display:none}.account-button{padding:4px}}
+
+/* The one sign-in (house/account.js signIn), on ontiqo.com/account and every site's /account */
+.ac-first,.ac-form{display:grid;gap:var(--s4)}
+.ac-first[hidden],.ac-form[hidden],.account-card[hidden],.ac-first [hidden],.ac-form [hidden],[data-account-page] [hidden],.account-menu [hidden]{display:none!important}
+.ac-first h1,.ac-form h1{margin:0}
+.ac-first .lede{margin:0}
+.ac-form{max-width:none}
+.ac-providers{display:grid;gap:var(--s2)}
+.ac-providers .btn,.btn.provider{justify-content:center;gap:var(--s2);width:100%}
+.btn.provider svg{width:18px;height:18px;flex:none}
+.ac-or{display:flex;align-items:center;gap:var(--s3);margin:0;color:var(--ink-3);font-size:var(--t-14)}
+.ac-or::before,.ac-or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.ac-check{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-14);color:var(--ink);cursor:pointer}
+.ac-check input{width:18px;height:18px;margin:0;accent-color:var(--product)}
+.ac-go .btn{width:100%}
+.ac-links{margin:0;font-size:var(--t-14);color:var(--ink-3);text-align:center}
+.link{border:0;background:none;padding:2px 0;font:inherit;color:var(--product-ink,var(--product));text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.ac-pw{display:flex;gap:var(--s2);align-items:stretch}
+.ac-pw input{flex:1}
+.ac-pw .ac-show{flex:none;min-height:0}
+.field input[aria-invalid=true]{border-color:var(--bad)}
+.ac-sent{margin:0;color:var(--ink-2)}
+.ac-err,.card p.ac-err{margin:0;font-size:var(--t-14);color:var(--bad)}
+.ac-note{margin:0;font-size:var(--t-14);color:var(--ink-2)}
+.ac-note.is-bad,.card p.ac-note.is-bad{color:var(--bad)}
+.ac-err[hidden],.ac-note[hidden],.ac-banner[hidden]{display:none}
+.ac-banner{margin:0;padding:var(--s3) var(--s4);border:1px solid var(--line);border-radius:var(--r3);background:var(--raised);color:var(--ink)}
+.ac-banner.is-bad,.card p.ac-banner.is-bad{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));color:var(--bad)}
+.ac-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:0}
+.ac-actions:not(:has(>:not([hidden]))){display:none}
+.ac-inline{display:grid;gap:var(--s3);max-width:420px}
+.btn.danger{color:var(--bad);border-color:currentColor}
+.btn[aria-busy=true]{cursor:progress;opacity:.85}
+
+/* A product site's /account (kit.account_page) */
 .account-page{display:grid;justify-items:center;padding-block:var(--s7,64px)}
 .account-card{width:min(100%,520px);display:grid;gap:var(--s4)}
 .account-card h1{font-size:clamp(1.6rem,3vw,2rem);margin:0}
 .account-card h2{font-size:var(--t-18);margin:0}
 .account-card .card{display:grid;gap:var(--s3)}
-.ac-providers{display:grid;gap:var(--s2)}
-.ac-providers .btn{justify-content:center}
-.ac-providers .btn.provider{gap:var(--s2)}.btn.provider svg{width:18px;height:18px;flex:none}
-.ac-or{margin:0;text-align:center;color:var(--ink-3);font-size:var(--t-14)}
-.ac-form{display:grid;gap:var(--s3)}
-.ac-form[hidden],.account-card[hidden]{display:none}
-.account-card label{display:grid;gap:4px;font-size:var(--t-14);color:var(--ink-2)}
-.account-card input[type=email],.account-card input[type=password],.account-card input:not([type]),.account-card input[inputmode]{font:inherit;font-size:var(--t-16);padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink)}
-.account-card label.ac-check{display:flex;align-items:center;gap:8px;color:var(--ink)}
-.ac-links{margin:0;font-size:var(--t-14);color:var(--ink-3)}
-.account-card .link{border:0;background:none;padding:0;font:inherit;color:var(--product-ink,var(--product));text-decoration:underline;cursor:pointer}
-.ac-note{margin:0;font-size:var(--t-14);color:var(--ink-3)}
-.ac-note.is-bad{color:var(--bad)}
-.ac-actions{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0}
-.ac-row{display:grid;grid-template-columns:1fr;gap:var(--s2);padding-block:var(--s2);border-top:1px solid var(--line)}
-.ac-address{font-weight:600;overflow-wrap:anywhere}
-.ac-sessions{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
-.ac-sessions li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2);font-size:var(--t-14)}
+.account-card .card>p{margin:0}
+.account-card .lede{margin:0}
+.account-card h2.ac-group{font-size:var(--t-14);text-transform:none;color:var(--ink-3);margin-top:var(--s3)}
+.account-page .ac-loading{margin:0}
+
+/* Rows: one thing (an address, a passkey, a browser) with its buttons at the side; ontiqo.com/account uses the same */
+.account-page .list{display:grid;gap:var(--s2)}
+.account-page .row{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center;padding:var(--s3) 0;border-top:1px solid var(--line)}
+.account-page .list>.row:first-child{border-top:0;padding-top:0}
+.account-page .row .main{flex:1;min-width:0;display:grid;gap:2px}
+.account-page .row .main b{font-weight:600;overflow-wrap:anywhere}
+.account-page .row .sub{color:var(--ink-2);font-size:var(--t-14)}
+.account-page .row .side{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.account-page .row .side:empty{display:none}
+.account-page .row select{font:inherit;font-size:var(--t-14);padding:6px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink)}
+.account-page .muted.small{font-size:var(--t-13)}
+.row>.ac-inline.form{flex:0 0 100%;max-width:none;padding-top:var(--s2)}
+.row>.ac-inline>*{max-width:420px}
+@media (max-width:560px){.account-page .row .side{width:100%;justify-content:flex-start}}
 
 /* =============================================================================================
    Design language v2 (18 Nov 2026). The rules and the reasons are in ../DESIGN_SYSTEM.md.
@@ -751,3 +800,10 @@ pre.cmd{border:1px solid var(--line);background:var(--e2);box-shadow:inset 0 1px
 /* price cards share the card language; the amount is a figure */
 .card.price .amt,.amt{font:600 var(--t-32)/1.1 var(--display);letter-spacing:-.03em;color:var(--ink)}
 .amt small{font:500 var(--t-13) var(--mono);letter-spacing:0;color:var(--ink-3)}
+/* The house confirmation dialog (house/account.js ask) */
+dialog.confirm{width:min(440px,calc(100% - 32px));padding:var(--s5);border:1px solid var(--line-2);border-radius:var(--r3);background:var(--raised);color:var(--ink);box-shadow:var(--shadow)}
+dialog.confirm::backdrop{background:rgb(0 0 0/.42)}
+dialog.confirm h2{margin:0 0 var(--s3);font:600 var(--t-18)/1.3 var(--text)}
+dialog.confirm p{margin:0 0 var(--s3);color:var(--ink-2)}
+dialog.confirm .field{margin:0 0 var(--s3)}
+dialog.confirm .actions{display:flex;flex-wrap:wrap;gap:var(--s2);justify-content:flex-end;margin-top:var(--s4)}
