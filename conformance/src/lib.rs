@@ -578,7 +578,7 @@ fn wait_for<T>(link: &mut Link<TcpStream>, time: Duration, want: impl Fn(&Messag
     while Instant::now() < until {
         // Wait for a message to start (a timeout inside one would lose the framing), then read it whole.
         let _ = link.stream().set_read_timeout(Some(Duration::from_millis(200)));
-        if !matches!(link.stream().peek(&mut probe), Ok(n) if n > 0) {
+        if !link.stream().peek(&mut probe).is_ok() {
             continue;
         }
         let _ = link.stream().set_read_timeout(Some(Duration::from_secs(5)));
