@@ -84,7 +84,7 @@ function send(channel, body) {
 
 function showWaiting(pin) {
   $("waiting").style.display = "flex";
-  $("how").textContent = pin ? "On the computer: Omninput, Screens, Add a screen, this screen. Type this PIN there:"
+  $("how").textContent = pin ? "On the computer: Omninput, Other screens, Add a screen, this screen. Type this PIN there:"
                              : "Press Enter (OK on the remote) to show a PIN to pair with a computer.";
   $("pin").textContent = pin ? pin.slice(0, 3) + " " + pin.slice(3) : "";
 }
