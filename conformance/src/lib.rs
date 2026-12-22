@@ -540,7 +540,7 @@ pub fn show_at(cfg: &Config, name: &str, seconds: u64, video: Option<Video>, tar
         }
         // A key frame asked for: the loop starts again from its first frame (a key frame).
         let _ = link.stream().set_read_timeout(Some(Duration::from_millis(33)));
-        if matches!(link.stream().peek(&mut probe), Ok(n) if n > 0) {
+        if !link.stream().peek(&mut probe).is_err_and(|e| matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut)) {
             let _ = link.stream().set_read_timeout(Some(Duration::from_secs(5)));
             match link.recv() {
                 Ok(Some(Message::Keyframe)) => next = 0,
@@ -578,7 +578,7 @@ fn wait_for<T>(link: &mut Link<TcpStream>, time: Duration, want: impl Fn(&Messag
     while Instant::now() < until {
         // Wait for a message to start (a timeout inside one would lose the framing), then read it whole.
         let _ = link.stream().set_read_timeout(Some(Duration::from_millis(200)));
-        if !link.stream().peek(&mut probe).is_ok() {
+        if !matches!(link.stream().peek(&mut probe), Ok(n) if n > 0) {
             continue;
         }
         let _ = link.stream().set_read_timeout(Some(Duration::from_secs(5)));
