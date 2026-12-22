@@ -128,6 +128,10 @@ is the set of receivers in one synced presentation.
 - `sync.output {device, kind: hdmi|speaker|bluetooth|airplay|headphones, reported_us}` from a receiver whenever its audio
   output changes; a host discards that receiver's measured latency on a change of `device`.
 - `sync.offset {us}` from the host: a manual picture/sound offset for receivers that can't be measured.
+- `sync.trim {us}` from the receiver (ODP 1.5, optional): the person at it set its sound that much later (below zero:
+  earlier) by hand, on top of `sync.offset`; sent when it is set and at the start of a session where it isn't 0. The
+  receiver applies it itself. A host that listens to the room takes it off what it hears from that receiver, so its
+  own corrections don't undo it.
 - Receivers resample audio by up to ±0.1 % to follow the host clock; video frames are presented on time and dropped or
   repeated only when more than half a frame off.
 

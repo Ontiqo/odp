@@ -179,6 +179,9 @@ pub enum Message {
     SyncOutput { device: String, kind: String, reported_us: i64 },
     #[serde(rename = "sync.offset")]
     SyncOffset { us: i64 },
+    /// The person at the receiver set its sound's timing by hand (ODP 1.5).
+    #[serde(rename = "sync.trim")]
+    SyncTrim { us: i64 },
     #[serde(rename = "cal.chirp")]
     Chirp { at_us: i64, signal: String, gain: f32 },
     #[serde(rename = "cal.result")]
@@ -343,6 +346,11 @@ mod tests {
         // A wall's screen: the top-right quarter.
         let wall = Message::SessionStart { id: 2, mode: Mode::Mirror, codec: "h264".into(), w: 0, h: 0, fps: 30, bitrate_kbps: 12_000, audio: false, audio_codec: None, group: Some("lobby".into()), region: Some(Region { x: 32768, y: 0, w: 32767, h: 32768 }) };
         assert_eq!(Message::from_json(&wall.to_json()).unwrap(), wall);
+    }
+
+    #[test]
+    fn a_timing_set_by_hand_goes_to_the_host() {
+        assert_eq!(Message::from_json(br#"{"t":"sync.trim","us":35000}"#).unwrap(), Message::SyncTrim { us: 35_000 });
     }
 
     #[test]
