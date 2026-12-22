@@ -24,6 +24,7 @@ pub mod link;
 pub mod media;
 pub mod pair;
 pub mod session;
+pub mod timing;
 
 /// The protocol version this crate speaks.
 pub const VERSION: &str = "odp/1.5";

@@ -167,6 +167,27 @@ pub extern "system" fn Java_app_omninput_screen_Odp_focus(_: JNIEnv, _: JClass, 
     }
 }
 
+/// When `slot`'s sound plays, as JSON (`ffi::timing_json`).
+#[no_mangle]
+pub extern "system" fn Java_app_omninput_screen_Odp_timing(env: JNIEnv, _: JClass, handle: jlong, slot: jint) -> jstring {
+    let Some(r) = receiver(handle) else { return std::ptr::null_mut() };
+    env.new_string(crate::ffi::timing_json(r, slot as u32)).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+/// Moves `slot`'s sound (`Receiver::set_later`); returns what it became.
+#[no_mangle]
+pub extern "system" fn Java_app_omninput_screen_Odp_setLater(_: JNIEnv, _: JClass, handle: jlong, slot: jint, ms: jint) -> jint {
+    receiver(handle).map_or(0, |r| r.set_later(slot as u32, ms as i64) as jint)
+}
+
+/// `slot` in step with other screens, or as soon as it comes (`Receiver::set_in_step`).
+#[no_mangle]
+pub extern "system" fn Java_app_omninput_screen_Odp_setInStep(_: JNIEnv, _: JClass, handle: jlong, slot: jint, on: jboolean) {
+    if let Some(r) = receiver(handle) {
+        r.set_in_step(slot as u32, on != 0);
+    }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_app_omninput_screen_Odp_latency(_: JNIEnv, _: JClass, handle: jlong, slot: jint, video_us: jlong) {
     if let Some(r) = receiver(handle) {

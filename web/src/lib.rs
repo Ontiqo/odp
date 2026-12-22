@@ -10,6 +10,7 @@
 
 pub mod wasm;
 
+use odp::timing::{Choice, Timing};
 use odp::control::{self, Caps, Message, PlayState};
 use odp::keys::Identity;
 use odp::link::{b64, unb64};
@@ -62,9 +63,10 @@ pub struct Web {
     input: Option<odp::session::Sealer>,
     re: odp::media::Reassembler,
     clock: odp::clock::Clock,
-    target: i64,
-    /// How much later than the group's time this screen plays its sound (sync.offset: the host tuned the room).
-    sound_offset: i64,
+    /// When the picture shows and the sound plays: the group's delay, the host's tuning, the person's choice here.
+    timing: Timing,
+    /// What the person chose for each host's timing (the page keeps it: the event `timing`).
+    choices: Vec<(String, Choice)>,
     last_frame: Option<u32>,
     /// After a gap (or at the start) only a key frame may go to the decoder.
     need_key: bool,
@@ -95,8 +97,8 @@ impl Web {
             input: None,
             re: Default::default(),
             clock: Default::default(),
-            target: 0,
-            sound_offset: 0,
+            timing: Default::default(),
+            choices: Vec::new(),
             last_frame: None,
             need_key: true,
             out: Vec::new(),
@@ -126,9 +128,38 @@ impl Web {
         self.input = None;
         self.re = Default::default();
         self.clock = Default::default();
+        self.timing = Default::default();
         self.last_frame = None;
         self.need_key = true;
         self.controllers = false;
+    }
+
+    /// What the person chose for a host's timing before (from the page's storage).
+    pub fn chosen(&mut self, host: &str, choice: Choice) {
+        self.choices.retain(|(h, _)| h != host);
+        self.choices.push((host.to_string(), choice));
+    }
+
+    /// The person at this screen moves the sound (ms, below zero earlier) or takes the screen in or out of step with
+    /// others: applied at once and told to the host; the event `timing` says what it became, for the page to keep and
+    /// show.
+    pub fn set_timing(&mut self, later_ms: i64, live: bool) {
+        let before = self.timing.choice.later_ms;
+        self.timing.choice.live = live;
+        let later_ms = self.timing.set_later(later_ms);
+        let host = self.host.0.clone();
+        self.chosen(&host, self.timing.choice);
+        if later_ms != before && self.session.is_some() {
+            self.send(&Message::SyncTrim { us: later_ms * 1000 });
+        }
+        self.say_timing();
+    }
+
+    /// The event `timing`: `{host_id, later_ms, live, grouped, earliest_ms}`.
+    pub fn say_timing(&mut self) {
+        let t = self.timing;
+        let host = self.host.0.clone();
+        self.event(serde_json::json!({"t": "timing", "host_id": host, "later_ms": t.choice.later_ms, "live": t.choice.live, "grouped": t.grouped, "earliest_ms": t.earliest_ms()}));
     }
 
     /// A host paired before (from the page's storage).
@@ -312,6 +343,11 @@ impl Web {
                 self.last_frame = None;
                 self.need_key = true;
                 self.send(&Message::SessionOk { id, udp_port: self.udp_port });
+                // The timing the person set for this host the last time holds again, and the host hears of it.
+                self.timing.choice = self.choices.iter().find(|(h, _)| *h == self.host.0).map(|(_, c)| *c).unwrap_or_default();
+                if self.timing.choice.later_ms != 0 {
+                    self.send(&Message::SyncTrim { us: self.timing.choice.later_ms * 1000 });
+                }
                 let host = self.host.1.clone();
                 self.event(serde_json::json!({"t": "started", "host": host, "codec": codec, "w": w, "h": h}));
             }
@@ -319,8 +355,8 @@ impl Web {
                 let host = self.host.1.clone();
                 self.event(serde_json::json!({"t": "stopped", "host": host}));
             }
-            Message::SyncTarget { delay_us } => self.target = delay_us,
-            Message::SyncOffset { us } => self.sound_offset = us.clamp(-500_000, 500_000),
+            Message::SyncTarget { delay_us } => self.timing.set_target(delay_us),
+            Message::SyncOffset { us } => self.timing.offset = us.clamp(-500_000, 500_000),
             Message::CinemaOpen { url, position_ms, rate, state, at_us, .. } => {
                 let at = local(&self.clock, at_us);
                 self.event(serde_json::json!({"t": "cinema.open", "url": url, "position_ms": position_ms, "rate": rate, "playing": state == PlayState::Playing, "at_us": at}));
@@ -357,7 +393,7 @@ impl Web {
         }
         let Some(f) = done else { return };
         if f.kind == odp::media::Kind::Audio {
-            let play_at_us = self.clock.to_local(f.pts_us).map(|t| t + self.target + self.sound_offset).unwrap_or(0);
+            let play_at_us = self.timing.play(self.clock.to_local(f.pts_us).unwrap_or(0), now_us);
             self.out.push(Out::Audio { data: f.data, play_at_us });
             return;
         }
@@ -372,7 +408,7 @@ impl Web {
         }
         self.need_key = false;
         let captured_us = self.clock.to_local(f.pts_us).unwrap_or(0);
-        let show_at_us = if captured_us != 0 { captured_us + self.target } else { 0 };
+        let show_at_us = self.timing.show(captured_us);
         self.out.push(Out::Frame { data: f.data, show_at_us, captured_us, key: f.key });
     }
 
@@ -420,6 +456,8 @@ mod tests {
             _ => None,
         });
         let pin = pin.unwrap();
+        // The timing chosen for this host before (the page kept it).
+        web.chosen("host1", Choice { later_ms: 35, live: true });
         let mut key = None;
         for round in 0..2 {
             web.connected();
@@ -437,6 +475,7 @@ mod tests {
                     link.send(&Message::SessionStart { id: 1, mode: control::Mode::Mirror, codec: "h264".into(), w: 1280, h: 720, fps: 30, bitrate_kbps: 1000, audio: false, audio_codec: None, group: None, region: None }).unwrap();
                     let ok = link.recv().unwrap();
                     assert!(matches!(ok, Some(Message::SessionOk { .. })), "{ok:?}");
+                    assert_eq!(link.recv().unwrap(), Some(Message::SyncTrim { us: 35_000 }));
                     let (mut sealer, _) = link.session.channel_keys(Channel::Media).open(Channel::Media);
                     let d = odp::media::Packetizer::new(odp::media::Kind::Video, 0).frame(&[0, 0, 0, 1, 0x65, 1, 2, 3], 1, true, &mut sealer);
                     return (peer, d);
@@ -475,6 +514,12 @@ mod tests {
                     _ => None,
                 });
                 assert_eq!(media_out, Some((vec![0, 0, 0, 1, 0x65, 1, 2, 3], true)));
+                // Moved at the screen: the host is told, and the page hears what to keep.
+                web.set_timing(52, false);
+                let out = web.take();
+                assert!(out.iter().any(|o| matches!(o, Out::Control(_))));
+                let said = out.iter().find_map(|o| if let Out::Event(e) = o { serde_json::from_str::<serde_json::Value>(e).ok() } else { None }).unwrap();
+                assert_eq!((said["t"].as_str(), said["host_id"].as_str(), said["later_ms"].as_i64(), said["live"].as_bool()), (Some("timing"), Some("host1"), Some(50), Some(false)));
             }
         }
     }

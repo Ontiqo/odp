@@ -236,6 +236,42 @@ pub unsafe extern "C" fn odp_receiver_latency(r: *const Receiver, slot: u32, vid
     }
 }
 
+/// When `slot`'s sound plays, for the screen's panel: `{later_ms, live, grouped, earliest_ms}` (`{}`: nothing shows in
+/// it); free it with `odp_receiver_free_string`.
+///
+/// # Safety
+/// `r` comes from `odp_receiver_start`.
+#[no_mangle]
+pub unsafe extern "C" fn odp_receiver_timing(r: *const Receiver, slot: u32) -> *mut c_char {
+    let Some(r) = r.as_ref() else { return std::ptr::null_mut() };
+    CString::new(timing_json(r, slot)).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
+}
+
+pub fn timing_json(r: &Receiver, slot: u32) -> String {
+    let t = r.timing(slot).map(|t| serde_json::json!({"later_ms": t.choice.later_ms, "live": t.choice.live, "grouped": t.grouped, "earliest_ms": t.earliest_ms()}));
+    t.unwrap_or_else(|| serde_json::json!({})).to_string()
+}
+
+/// Moves `slot`'s sound (`Receiver::set_later`); returns what it became.
+///
+/// # Safety
+/// `r` comes from `odp_receiver_start`.
+#[no_mangle]
+pub unsafe extern "C" fn odp_receiver_set_later(r: *const Receiver, slot: u32, ms: i32) -> i32 {
+    r.as_ref().map_or(0, |r| r.set_later(slot, ms as i64) as i32)
+}
+
+/// `slot` in step with other screens, or as soon as it comes (`Receiver::set_in_step`).
+///
+/// # Safety
+/// `r` comes from `odp_receiver_start`.
+#[no_mangle]
+pub unsafe extern "C" fn odp_receiver_set_in_step(r: *const Receiver, slot: u32, on: bool) {
+    if let Some(r) = r.as_ref() {
+        r.set_in_step(slot, on);
+    }
+}
+
 /// `error` may be null (playing or paused fine).
 ///
 /// # Safety

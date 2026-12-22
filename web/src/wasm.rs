@@ -88,7 +88,8 @@ pub unsafe extern "C" fn odp_free(ptr: *mut u8, len: usize) {
 }
 
 /// Starts the receiver: `name` (UTF-8), `caps` (hello.caps JSON), `secret` (32 bytes kept from before, or len 0),
-/// `known` (JSON `[[id, key base64], ...]` of paired hosts), `udp_port` (the bridge's media port).
+/// `known` (JSON `[[id, key base64], ...]` of paired hosts, with the timing chosen for each,
+/// later ms and live, after its key when there is one), `udp_port` (the bridge's media port).
 #[no_mangle]
 pub extern "C" fn odp_start(name: *const u8, name_len: usize, caps: *const u8, caps_len: usize, secret: *const u8, secret_len: usize, known: *const u8, known_len: usize, udp_port: u32) {
     let name = String::from_utf8_lossy(bytes(name, name_len)).into_owned();
@@ -101,6 +102,10 @@ pub extern "C" fn odp_start(name: *const u8, name_len: usize, caps: *const u8, c
             let (Some(id), Some(key)) = (item[0].as_str(), item[1].as_str().and_then(odp::link::unb64)) else { continue };
             if let Ok(key) = <[u8; 32]>::try_from(key.as_slice()) {
                 web.know(id, key);
+                // What the person chose for this host's timing: its third and fourth, when there.
+                if let Some(later_ms) = item[2].as_i64() {
+                    web.chosen(id, odp::timing::Choice { later_ms: later_ms.clamp(-200, 200), live: item[3].as_bool().unwrap_or(false) });
+                }
             }
         }
     }
@@ -146,6 +151,18 @@ pub extern "C" fn odp_pairing(open: u32) {
 #[no_mangle]
 pub extern "C" fn odp_key(usage: u32, down: u32, modifiers: u32) {
     with(|w| w.key(usage as u16, down != 0, modifiers as u8));
+}
+
+/// Moves the sound (ms) and takes the screen in or out of step (`Web::set_timing`); the event `timing` answers.
+#[no_mangle]
+pub extern "C" fn odp_set_timing(later_ms: i32, live: u32) {
+    with(|w| w.set_timing(later_ms as i64, live != 0));
+}
+
+/// Asks for the event `timing`.
+#[no_mangle]
+pub extern "C" fn odp_timing() {
+    with(|w| w.say_timing());
 }
 
 #[no_mangle]

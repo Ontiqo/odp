@@ -15,12 +15,13 @@ pub mod ffi;
 #[cfg(feature = "android")]
 pub mod android;
 
+use odp::timing::{Choice, Timing, LATER_MOST};
 use odp::control::{Caps, Message, PlayState};
 use odp::keys::Identity;
 use odp::session::{Channel, ChannelKeys, Sealer};
 use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -108,10 +109,8 @@ struct Slot {
     media: Mutex<Option<Media>>,
     /// The host's clock less this one's, once measured.
     offset: Arc<Mutex<Option<i64>>>,
-    /// The group's delay from capture to picture (sync.target).
-    target: Arc<AtomicI64>,
-    /// How much later than the group's time this screen plays its sound (sync.offset: the host tuned the room).
-    sound_offset: Arc<AtomicI64>,
+    /// When its picture shows and its sound plays: the group's delay, the host's tuning, the person's choice here.
+    timing: Arc<Mutex<Timing>>,
     /// The decoder failed: wait for a key frame.
     spoiled: Arc<AtomicBool>,
     /// The host takes game controllers as controllers (input.controllers, ODP 1.1).
@@ -335,6 +334,7 @@ impl Receiver {
         let mut hosts = self.inner.hosts.lock().unwrap();
         hosts.retain(|h| h.id != id);
         save_hosts(&self.inner.cfg.dir, &hosts);
+        save_timing(&self.inner.cfg.dir, id, Choice::default());
     }
 
     /// Which slot the keyboard, remote and pointer control (a split screen: the tile the viewer chose).
@@ -469,6 +469,34 @@ impl Receiver {
         };
     }
 
+    /// When `slot`'s sound plays and its picture shows (`Timing::choice`, `grouped`, `earliest_ms`), for the screen's
+    /// panel.
+    pub fn timing(&self, slot: u32) -> Option<Timing> {
+        self.slot(slot).map(|s| *s.timing.lock().unwrap())
+    }
+
+    /// The person at this screen moves `slot`'s sound (ms, below zero earlier): applied at once, kept for this host and
+    /// told to it (sync.trim). Returns what it became: in steps, and no earlier than the sound can play.
+    pub fn set_later(&self, slot: u32, ms: i64) -> i64 {
+        let Some(s) = self.slot(slot) else { return 0 };
+        let mut t = s.timing.lock().unwrap();
+        let before = t.choice;
+        let later = t.set_later(ms);
+        if t.choice != before {
+            save_timing(&self.inner.cfg.dir, &s.host, t.choice);
+            let _ = s.out.send(Message::SyncTrim { us: later * 1000 });
+        }
+        later
+    }
+
+    /// `slot` in step with other screens showing the same (`true`), or as soon as it comes; kept for this host.
+    pub fn set_in_step(&self, slot: u32, on: bool) {
+        let Some(s) = self.slot(slot) else { return };
+        let mut t = s.timing.lock().unwrap();
+        t.choice.live = !on;
+        save_timing(&self.inner.cfg.dir, &s.host, t.choice);
+    }
+
     /// The decoder of `slot` couldn't use a frame: its next frame is a key frame.
     pub fn decoder_failed(&self, slot: u32) {
         if let Some(s) = self.slot(slot) {
@@ -544,6 +572,25 @@ fn save_hosts(dir: &std::path::Path, hosts: &[Host]) {
     let _ = std::fs::write(dir.join("hosts.json"), serde_json::Value::Array(list).to_string());
 }
 
+/// What the person chose for each host's timing (timings.json: `{id: [later ms, live]}`).
+fn load_timings(dir: &std::path::Path) -> std::collections::BTreeMap<String, Choice> {
+    let list: std::collections::BTreeMap<String, (i64, bool)> = std::fs::read_to_string(dir.join("timings.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    list.into_iter().map(|(id, (later, live))| (id, Choice { later_ms: later.clamp(-LATER_MOST, LATER_MOST), live })).collect()
+}
+
+fn save_timing(dir: &std::path::Path, host: &str, choice: Choice) {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut list = load_timings(dir);
+    if choice == Choice::default() {
+        list.remove(host);
+    } else {
+        list.insert(host.to_string(), choice);
+    }
+    let list: std::collections::BTreeMap<String, (i64, bool)> = list.into_iter().map(|(id, c)| (id, (c.later_ms, c.live))).collect();
+    let _ = std::fs::write(dir.join("timings.json"), serde_json::json!(list).to_string());
+}
+
 fn hex32(s: &str) -> Option<[u8; 32]> {
     let bytes: Vec<u8> = (0..s.len()).step_by(2).filter_map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect();
     bytes.try_into().ok()
@@ -607,8 +654,7 @@ fn serve(inner: &Arc<Inner>, stream: TcpStream) {
         out: tx.clone(),
         media: Mutex::new(None),
         offset: Arc::new(Mutex::new(None)),
-        target: Arc::new(AtomicI64::new(0)),
-        sound_offset: Arc::new(AtomicI64::new(0)),
+        timing: Arc::new(Mutex::new(Timing::new(load_timings(&inner.cfg.dir).get(&link.peer_id).copied().unwrap_or_default()))),
         spoiled: Arc::new(AtomicBool::new(false)),
         controllers: Arc::new(AtomicBool::new(false)),
         name: link.peer_name.clone(),
@@ -712,6 +758,11 @@ fn serve(inner: &Arc<Inner>, stream: TcpStream) {
                 showed = true;
                 inner.focus.store(slot.id, Ordering::SeqCst);
                 let _ = link.send(&Message::SessionOk { id, udp_port });
+                // The timing the person set for this host the last time holds again, and the host hears of it.
+                let later = slot.timing.lock().unwrap().choice.later_ms;
+                if later != 0 {
+                    let _ = link.send(&Message::SyncTrim { us: later * 1000 });
+                }
                 (inner.sink)(Event::Started { slot: slot.id, host: link.peer_name.clone(), codec, w, h, region });
                 slot.showing.store(true, Ordering::SeqCst);
                 tell_presenters(inner);
@@ -724,8 +775,8 @@ fn serve(inner: &Arc<Inner>, stream: TcpStream) {
                 slot.showing.store(false, Ordering::SeqCst);
                 tell_presenters(inner);
             }
-            Ok(Some(Message::SyncTarget { delay_us })) => slot.target.store(delay_us, Ordering::SeqCst),
-            Ok(Some(Message::SyncOffset { us })) => slot.sound_offset.store(us.clamp(-500_000, 500_000), Ordering::SeqCst),
+            Ok(Some(Message::SyncTarget { delay_us })) => slot.timing.lock().unwrap().set_target(delay_us),
+            Ok(Some(Message::SyncOffset { us })) => slot.timing.lock().unwrap().offset = us.clamp(-500_000, 500_000),
             Ok(Some(Message::Rename { name })) => {
                 if inner.cfg.kiosk {
                     let name: String = name.trim().chars().take(64).collect();
@@ -825,8 +876,8 @@ fn start_media(inner: &Arc<Inner>, slot: &Arc<Slot>, socket: UdpSocket, media: C
     if let Ok(clone) = socket.try_clone() {
         *slot.media.lock().unwrap() = Some(Media { socket: clone, input: input.open(Channel::Input).0, host: host.clone() });
     }
-    let (sink, offset, target, spoiled) = (inner.sink.clone(), slot.offset.clone(), slot.target.clone(), slot.spoiled.clone());
-    let (sound_offset, out, id) = (slot.sound_offset.clone(), slot.out.clone(), slot.id);
+    let (sink, offset, timing, spoiled) = (inner.sink.clone(), slot.offset.clone(), slot.timing.clone(), slot.spoiled.clone());
+    let (out, id) = (slot.out.clone(), slot.id);
     let (silent_after, name) = (*inner.silent_after.lock().unwrap(), slot.name.clone());
     *offset.lock().unwrap() = None;
     std::thread::spawn(move || {
@@ -875,7 +926,7 @@ fn start_media(inner: &Arc<Inner>, slot: &Arc<Slot>, socket: UdpSocket, media: C
             }
             if frame.kind == odp::media::Kind::Audio {
                 let captured = clock.to_local(frame.pts_us).unwrap_or(0);
-                let play_at_us = if captured > 0 { captured + target.load(Ordering::SeqCst) + sound_offset.load(Ordering::SeqCst) } else { 0 };
+                let play_at_us = timing.lock().unwrap().play(captured, now_us());
                 for (data, at) in sound.take(frame.frame, &frame.data, play_at_us) {
                     sink(Event::Audio { slot: id, data, play_at_us: at });
                 }
@@ -890,7 +941,7 @@ fn start_media(inner: &Arc<Inner>, slot: &Arc<Slot>, socket: UdpSocket, media: C
                 continue;
             }
             let captured_us = clock.to_local(frame.pts_us).unwrap_or(0);
-            let show_at_us = if captured_us > 0 { captured_us + target.load(Ordering::SeqCst) } else { 0 };
+            let show_at_us = timing.lock().unwrap().show(captured_us);
             sink(Event::Frame { slot: id, data: frame.data, show_at_us, captured_us, key: frame.key });
         }
     });
@@ -1417,6 +1468,24 @@ mod tests {
                 _ => continue,
             }
         }
+        // The sound's timing set at the screen: on time, told to the host, kept for the next session.
+        link.send(&Message::SyncTarget { delay_us: 200_000 }).unwrap();
+        let slot = r.focused();
+        let until = Instant::now() + Duration::from_secs(5);
+        while !r.timing(slot).unwrap().grouped && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(r.set_later(slot, 37), 35);
+        r.set_in_step(slot, false);
+        assert_eq!(r.timing(slot).unwrap().choice, Choice { later_ms: 35, live: true });
+        loop {
+            if let Message::SyncTrim { us } = link.recv().unwrap().unwrap() {
+                assert_eq!(us, 35_000);
+                break;
+            }
+        }
+        assert_eq!(load_timings(&dir)["host1"], Choice { later_ms: 35, live: true });
+        r.set_in_step(slot, true);
         // A game controller (ODP 1.1): its state reaches the host, again every 100 ms while held; at rest it goes
         // four times (once, then three more) and stops.
         assert!(!r.controllers_taken(), "keys until the host says it takes controllers");
@@ -1444,6 +1513,14 @@ mod tests {
         assert!((3..=5).contains(&held_sends), "held state sent {held_sends} times: {got:?}");
         assert_eq!(got.iter().filter(|r| **r).count(), 4, "{got:?}");
         assert!(got.last() == Some(&true));
+        // The next session: the timing kept is told to the host again.
+        link.send(&Message::SessionStart { id: 2, mode: odp::control::Mode::Mirror, codec: "h264".into(), w: 1280, h: 720, fps: 30, bitrate_kbps: 4000, audio: true, audio_codec: None, group: None, region: None }).unwrap();
+        loop {
+            if let Message::SyncTrim { us } = link.recv().unwrap().unwrap() {
+                assert_eq!(us, 35_000);
+                break;
+            }
+        }
         // Paired: it's remembered.
         assert_eq!(r.hosts(), vec![("host1".to_string(), "Laptop".to_string())]);
         assert!(dir.join("hosts.json").exists());
