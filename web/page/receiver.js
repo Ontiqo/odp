@@ -64,7 +64,7 @@ function call(fn, ...args) {
       const dv = new DataView(body.buffer, body.byteOffset);
       frame(body.subarray(17), Number(dv.getBigInt64(0, true)), body[8] === 1, Number(dv.getBigInt64(9, true)));
     }
-    else if (kind === 4) sound(body.subarray(8), Number(new DataView(body.buffer, body.byteOffset).getBigInt64(0, true)));
+    else if (kind === 4) Sound.push(body.subarray(8), Number(new DataView(body.buffer, body.byteOffset).getBigInt64(0, true)) / 1000);
   }
 }
 
@@ -175,31 +175,8 @@ function frame(au, showAtUs, key, capturedUs) {
   }
 }
 
-// The cast's sound (16-bit PCM, 48 kHz stereo, 10 ms a frame), each frame at its time. Browsers allow sound only
-// after a key press or a click, which starts it.
-let audio = null, audioNext = 0;
-function startSound() {
-  if (!audio) audio = new AudioContext({ sampleRate: 48000 });
-  if (audio.state !== "running") audio.resume();
-}
-addEventListener("click", startSound);
-function sound(pcm, playAtUs) {
-  if (!audio || audio.state !== "running") return;
-  const n = pcm.length / 4;
-  const buf = audio.createBuffer(2, n, 48000);
-  const l = buf.getChannelData(0), r = buf.getChannelData(1);
-  const dv = new DataView(pcm.buffer, pcm.byteOffset, pcm.length);
-  for (let i = 0; i < n; i++) { l[i] = dv.getInt16(i * 4, true) / 32768; r[i] = dv.getInt16(i * 4 + 2, true) / 32768; }
-  const ahead = playAtUs > 0 ? (playAtUs / 1000 - Date.now()) / 1000 : 0.04;
-  if (ahead < -0.1) return; // too late to be in step
-  let when = audio.currentTime + Math.max(ahead, 0);
-  if (when < audioNext && audioNext - when < 0.05) when = audioNext; // back to back, no clicks
-  const src = audio.createBufferSource();
-  src.buffer = buf;
-  src.connect(audio.destination);
-  src.start(when);
-  audioNext = when + n / 48000;
-}
+// The cast's sound (sound.js) starts with a click or a key press.
+addEventListener("click", Sound.start);
 
 function connect(first) {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/odp");
@@ -242,7 +219,7 @@ function connect(first) {
 }
 
 addEventListener("keydown", (e) => {
-  startSound();
+  Sound.start();
   if (!showing) {
     if (e.code === "Enter" || e.keyCode === 13) call(wasm.odp_pairing, 1);
     return;

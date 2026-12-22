@@ -63,6 +63,8 @@ pub struct Web {
     re: odp::media::Reassembler,
     clock: odp::clock::Clock,
     target: i64,
+    /// How much later than the group's time this screen plays its sound (sync.offset: the host tuned the room).
+    sound_offset: i64,
     last_frame: Option<u32>,
     /// After a gap (or at the start) only a key frame may go to the decoder.
     need_key: bool,
@@ -94,6 +96,7 @@ impl Web {
             re: Default::default(),
             clock: Default::default(),
             target: 0,
+            sound_offset: 0,
             last_frame: None,
             need_key: true,
             out: Vec::new(),
@@ -317,6 +320,7 @@ impl Web {
                 self.event(serde_json::json!({"t": "stopped", "host": host}));
             }
             Message::SyncTarget { delay_us } => self.target = delay_us,
+            Message::SyncOffset { us } => self.sound_offset = us.clamp(-500_000, 500_000),
             Message::CinemaOpen { url, position_ms, rate, state, at_us, .. } => {
                 let at = local(&self.clock, at_us);
                 self.event(serde_json::json!({"t": "cinema.open", "url": url, "position_ms": position_ms, "rate": rate, "playing": state == PlayState::Playing, "at_us": at}));
@@ -353,7 +357,7 @@ impl Web {
         }
         let Some(f) = done else { return };
         if f.kind == odp::media::Kind::Audio {
-            let play_at_us = self.clock.to_local(f.pts_us).map(|t| t + self.target).unwrap_or(0);
+            let play_at_us = self.clock.to_local(f.pts_us).map(|t| t + self.target + self.sound_offset).unwrap_or(0);
             self.out.push(Out::Audio { data: f.data, play_at_us });
             return;
         }
