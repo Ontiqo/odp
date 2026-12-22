@@ -47,7 +47,7 @@ fn main() {
     }
     let flag = |name: &str| flag(&args, name);
     let (Some(address), Some(pin)) = (args.first(), args.get(1)) else {
-        eprintln!("usage: odp-check <address:port> <pin> | --out <pin> [--lan] [--port P], then [--key SECONDS] [--switch SECONDS] [--seconds N] | --show SECONDS [--name NAME] [--video FILE --codec C] | --cinema URL");
+        eprintln!("usage: odp-check <address:port> <pin> | --out <pin> [--lan] [--port P], then [--key SECONDS] [--switch SECONDS] [--seconds N] | --show SECONDS [--name NAME] [--target MS] [--video FILE --codec C] | --cinema URL");
         std::process::exit(2);
     };
     let pin: String = pin.chars().filter(char::is_ascii_digit).collect();
@@ -69,7 +69,7 @@ fn main() {
             }
             None => None,
         };
-        if let Err(e) = odp_check::show_video(&cfg, name, seconds, video) {
+        if let Err(e) = odp_check::show_at(&cfg, name, seconds, video, flag("--target").unwrap_or(0)) {
             eprintln!("{e}");
             std::process::exit(1);
         }

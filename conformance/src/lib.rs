@@ -463,6 +463,11 @@ impl Video {
 
 /// `show`, with the test video or `video` (another codec, from a file) in a loop.
 pub fn show_video(cfg: &Config, name: &str, seconds: u64, video: Option<Video>) -> Result<(), String> {
+    show_at(cfg, name, seconds, video, 0)
+}
+
+/// `show_video` at a group's delay (sync.target, ms), as when several screens show the same; 0: none.
+pub fn show_at(cfg: &Config, name: &str, seconds: u64, video: Option<Video>, target_ms: u64) -> Result<(), String> {
     let identity = Identity::generate();
     let id = format!("odp-check-{}", &identity.fingerprint()[..4]);
     let me = Me { identity: &identity, id: &id, name, caps: Caps::default() };
@@ -489,7 +494,10 @@ pub fn show_video(cfg: &Config, name: &str, seconds: u64, video: Option<Video>) 
     let local: std::net::IpAddr = if target.ip().is_loopback() { [127, 0, 0, 1].into() } else { [0, 0, 0, 0].into() };
     let socket = UdpSocket::bind((local, 0)).map_err(|e| e.to_string())?;
     let _ = socket.set_nonblocking(true);
-    let (mut sealer, _) = link.session.channel_keys(Channel::Media).open(Channel::Media);
+    let (mut sealer, mut opener) = link.session.channel_keys(Channel::Media).open(Channel::Media);
+    if target_ms > 0 {
+        link.send(&Message::SyncTarget { delay_us: target_ms as i64 * 1000 })?;
+    }
     // What the screen sends back (pointer, touch, pen) is printed, one line each.
     let (_, mut input) = link.session.channel_keys(Channel::Input).open(Channel::Input);
     let mut back = [0u8; 2048];
@@ -520,7 +528,12 @@ pub fn show_video(cfg: &Config, name: &str, seconds: u64, video: Option<Video>) 
             }
             sent_sound += 1;
         }
-        while let Ok((n, _)) = socket.recv_from(&mut back) {
+        while let Ok((n, from)) = socket.recv_from(&mut back) {
+            if let Some(odp::clock::Probe::Ping { t1 }) = back[..n].starts_with(odp::clock::MAGIC).then(|| odp::clock::Probe::open(&back[..n], &mut opener)).flatten() {
+                let t2 = now_us();
+                let _ = socket.send_to(&odp::clock::Probe::Pong { t1, t2, t3: now_us() }.seal(&mut sealer), from);
+                continue;
+            }
             if let Some(e) = odp::input::open(&back[..n], &mut input) {
                 println!("input {e:?}");
             }
@@ -532,7 +545,11 @@ pub fn show_video(cfg: &Config, name: &str, seconds: u64, video: Option<Video>) 
             match link.recv() {
                 Ok(Some(Message::Keyframe)) => next = 0,
                 Ok(Some(Message::Key { usage, down, .. })) => println!("key {usage} {down}"),
-                Ok(None) | Ok(Some(Message::Bye)) | Err(_) => break,
+                Ok(Some(Message::SyncTrim { us })) => println!("sound moved {} ms", us / 1000),
+                Ok(None) | Ok(Some(Message::Bye)) | Err(_) => {
+                    println!("the screen ended it");
+                    break;
+                }
                 _ => {}
             }
         }
