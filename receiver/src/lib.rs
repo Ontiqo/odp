@@ -177,6 +177,38 @@ pub struct Receiver {
     port: u16,
 }
 
+/// Takes connections for as long as the app runs (or `serve` says false). Some systems close a paused app's listener
+/// (tvOS and iOS, when it leaves the screen or the device sleeps), and every accept fails from then on: it is opened
+/// again on the same port, so computers that know this screen still reach it.
+fn keep_listening<L, S>(listener: L, mut open: impl FnMut() -> std::io::Result<L>, accept: impl Fn(&L) -> std::io::Result<S>, mut serve: impl FnMut(S) -> bool) {
+    let mut listener = Some(listener);
+    let mut failed = 0;
+    loop {
+        let Some(l) = &listener else {
+            std::thread::sleep(Duration::from_millis(250));
+            listener = open().ok();
+            continue;
+        };
+        match accept(l) {
+            Ok(s) => {
+                failed = 0;
+                if !serve(s) {
+                    return;
+                }
+            }
+            // One caller that gave up while waiting isn't a closed listener: three in a row are.
+            Err(_) => {
+                failed += 1;
+                std::thread::sleep(Duration::from_millis(50));
+                if failed >= 3 {
+                    failed = 0;
+                    listener = None;
+                }
+            }
+        }
+    }
+}
+
 impl Receiver {
     pub fn start(cfg: Config, sink: impl Fn(Event) + Send + Sync + 'static) -> Result<Receiver, String> {
         // (A sandboxed Mac app's folder can say it exists without letting itself be looked at as a folder: fine.)
@@ -231,10 +263,12 @@ impl Receiver {
         (inner.sink)(Event::Listening { port, fingerprint: inner.identity.fingerprint() });
         let me = inner.clone();
         std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
+            let at = (me.cfg.bind, port);
+            keep_listening(listener, || TcpListener::bind(at), |l| l.accept().map(|(s, _)| s), |stream| {
                 let me = me.clone();
                 std::thread::spawn(move || serve(&me, stream));
-            }
+                true
+            });
         });
         Ok(Receiver { inner, port })
     }
@@ -1045,6 +1079,37 @@ mod tests {
         assert!(!dir.join("name").exists());
         drop(again);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A listener the system closed (an Apple TV app that was paused) is opened again on its port, without spinning.
+    #[test]
+    fn a_closed_listener_is_opened_again() {
+        let first = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = first.local_addr().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let tries = Arc::new(AtomicU32::new(0));
+        let (count, mut binds) = (tries.clone(), 0);
+        let t = std::thread::spawn(move || {
+            keep_listening(
+                (first, true),
+                || {
+                    binds += 1;
+                    // The port isn't free at once.
+                    if binds < 3 { Err(std::io::ErrorKind::AddrInUse.into()) } else { TcpListener::bind(at).map(|l| (l, false)) }
+                },
+                |(l, dead)| {
+                    count.fetch_add(1, Ordering::SeqCst);
+                    if *dead { Err(std::io::ErrorKind::InvalidInput.into()) } else { l.accept().map(|(s, _)| s) }
+                },
+                |s| tx.send(s).is_err(),
+            )
+        });
+        let began = Instant::now();
+        std::thread::sleep(Duration::from_millis(1500));
+        let _client = TcpStream::connect(at).expect("listening again on the same port");
+        assert!(rx.recv_timeout(Duration::from_secs(5)).is_ok(), "{:?}", began.elapsed());
+        assert!(tries.load(Ordering::SeqCst) < 10, "it doesn't spin");
+        drop(t);
     }
 
     /// With 54330-54332 taken, a receiver still listens (on any free port), and a bad folder says what went wrong.
