@@ -367,7 +367,9 @@ impl Receiver {
     pub fn forget(&self, id: &str) {
         let mut hosts = self.inner.hosts.lock().unwrap();
         hosts.retain(|h| h.id != id);
-        save_hosts(&self.inner.cfg.dir, &hosts);
+        let guests = self.inner.room_guests.lock().unwrap();
+        let kept: Vec<Host> = hosts.iter().filter(|h| !guests.contains(&h.id)).cloned().collect();
+        save_hosts(&self.inner.cfg.dir, &kept);
         save_timing(&self.inner.cfg.dir, id, Choice::default());
     }
 
@@ -644,9 +646,17 @@ fn serve(inner: &Arc<Inner>, stream: TcpStream) {
     // A new host is stored the moment pairing succeeds (before the session exchange), so it can reconnect at once.
     let stored = |id: &str, name: &str, key: &[u8; 32]| {
         let mut hosts = inner.hosts.lock().unwrap();
+        // A meeting room's guest is known only while the app runs: written down, it would be an owner the next time.
+        let mut guests = inner.room_guests.lock().unwrap();
+        if inner.room.load(Ordering::SeqCst) && !hosts.iter().any(|h| h.id == id && h.key == *key) {
+            guests.insert(id.to_string());
+        } else if !inner.room.load(Ordering::SeqCst) {
+            guests.remove(id);
+        }
         hosts.retain(|h| h.id != id);
         hosts.push(Host { id: id.to_string(), name: name.to_string(), key: *key });
-        save_hosts(&inner.cfg.dir, &hosts);
+        let kept: Vec<Host> = hosts.iter().filter(|h| !guests.contains(&h.id)).cloned().collect();
+        save_hosts(&inner.cfg.dir, &kept);
     };
     let mut link = match odp::link::receiver(stream, me, odp::link::ReceiverPolicy { paired: &paired, pin: pin.clone(), on_paired: Some(&stored) }) {
         Ok(l) => l,
@@ -855,10 +865,9 @@ fn serve(inner: &Arc<Inner>, stream: TcpStream) {
     }
     // A meeting room: the guest is forgotten once it has shown its screen and left (not after the short link that
     // only paired it, which ends before it casts).
-    if inner.room.load(Ordering::SeqCst) && showed {
-        let mut hosts = inner.hosts.lock().unwrap();
-        hosts.retain(|h| h.id != link.peer_id);
-        save_hosts(&inner.cfg.dir, &hosts);
+    // A computer paired outside a meeting stays.
+    if inner.room.load(Ordering::SeqCst) && showed && !slot.owner {
+        inner.hosts.lock().unwrap().retain(|h| h.id != link.peer_id);
     }
 }
 
@@ -1347,6 +1356,20 @@ mod tests {
             }
         };
         assert!(after.is_empty(), "{after:?}");
+        // The owner shows here during the meeting and leaves: the screen still knows it. The guest is forgotten, and
+        // was never written down (an app closed in the meeting would have kept it as an owner).
+        let knows = |id: &str| r.inner.hosts.lock().unwrap().iter().any(|h| h.id == id);
+        assert!(!std::fs::read_to_string(dir.join("hosts.json")).unwrap().contains("Ana's laptop"));
+        owner.send(&Message::SessionStart { id: 2, mode: odp::control::Mode::Mirror, codec: "h264".into(), w: 640, h: 360, fps: 30, bitrate_kbps: 2000, audio: false, audio_codec: None, group: None, region: None }).unwrap();
+        while !matches!(owner.recv().unwrap(), Some(Message::SessionOk { .. })) {}
+        owner.send(&Message::Bye).unwrap();
+        let until = Instant::now() + Duration::from_secs(5);
+        while (knows("guest") || !r.inner.slots.lock().unwrap().is_empty()) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!knows("guest"), "the guest is forgotten");
+        assert!(knows("owner"), "the owner stays");
         r.set_room(false);
         let _ = std::fs::remove_dir_all(&dir);
     }
