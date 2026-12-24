@@ -423,6 +423,7 @@ pre.cmd{background:var(--raised);border-radius:var(--r2);padding:var(--s3) var(-
 @media (max-width:640px){.dl th{white-space:normal}.dl th,.dl td{display:block;padding:0 0 var(--s1)}.dl tr{display:block;padding:var(--s2) 0;border-top:1px solid var(--line)}.dl th,.dl td{border-top:0}}
 /* Comparison pages (kit.compare_page) */
 .compare-scroll{overflow-x:auto;margin-top:var(--s5);border:1px solid var(--line);border-radius:var(--r3)}
+.compare-page>p{margin-top:var(--s4);max-width:var(--measure,68ch)}.compare-page>p+p{margin-top:var(--s3)}.compare-page>.actions{margin-top:var(--s5)}
 .compare{width:100%;border-collapse:collapse;font-size:var(--t-14);min-width:560px}
 .compare th,.compare td{padding:var(--s2) var(--s3);border-top:1px solid var(--line);text-align:center;vertical-align:middle}
 .compare thead th{border-top:0;font-weight:600;font-size:var(--t-13)}
